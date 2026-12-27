@@ -1,0 +1,7 @@
+import {
+  "ZhrZhr2022/mooncsv",
+  "moonbitlang/core/env",
+  "moonbitlang/x/fs",
+}
+
+pkgtype(kind: "executable")
