@@ -10,6 +10,8 @@ pub fn column_stats(Table, String) -> ColumnStats raise MooncsvError
 
 pub fn drop_columns(Table, Array[String]) -> Table raise MooncsvError
 
+pub fn filter_rows(Table, Array[FilterCond]) -> Table raise MooncsvError
+
 pub fn format_number(Double, digits? : Int32) -> String
 
 pub fn infer_kind(Array[String]) -> ColumnKind
@@ -19,6 +21,8 @@ pub fn parse_csv(String, delimiter? : Char, has_header? : Bool) -> Table raise M
 pub fn resolve_column(Table, String) -> Int32 raise MooncsvError
 
 pub fn select_columns(Table, Array[String]) -> Table raise MooncsvError
+
+pub fn sort_rows(Table, Array[String], descending? : Bool) -> Table raise MooncsvError
 
 pub fn stats_for_column(Table, Int32) -> ColumnStats
 
@@ -36,6 +40,7 @@ pub suberror MooncsvError {
   UnknownColumn(String)
   EmptyColumnList
   NoColumnsLeft
+  NoConditions
 }
 pub fn MooncsvError::message(Self) -> String
 pub impl Show for MooncsvError
@@ -63,6 +68,29 @@ pub(all) struct ColumnStats {
   mean : Double?
   median : Double?
   top : Array[(String, Int32)]
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct FilterCond {
+  column : String
+  op : FilterOp
+  value : String
+}
+pub fn FilterCond::new(String, FilterOp, value? : String) -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) enum FilterOp {
+  Eq
+  Ne
+  Gt
+  Ge
+  Lt
+  Le
+  Contains
+  StartsWith
+  EndsWith
+  IsEmpty
+  NotEmpty
 }
 
 #derive(Eq, @debug.Debug)

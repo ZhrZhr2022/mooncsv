@@ -14,6 +14,8 @@ pub suberror MooncsvError {
   EmptyColumnList
   /// Dropping columns would leave nothing behind.
   NoColumnsLeft
+  /// `filter_rows` was called without any condition.
+  NoConditions
 }
 
 ///|
@@ -25,6 +27,7 @@ pub fn MooncsvError::message(self : MooncsvError) -> String {
     UnknownColumn(name) => "unknown column: " + name
     EmptyColumnList => "no columns selected"
     NoColumnsLeft => "no columns left after dropping"
+    NoConditions => "no filter conditions given"
   }
 }
 
