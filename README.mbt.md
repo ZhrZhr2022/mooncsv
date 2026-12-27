@@ -168,9 +168,9 @@ test {
 ├── infer.mbt                # 列类型推断
 ├── stats.mbt                # 列统计、数值格式化
 ├── select.mbt               # 列选择 / 删除 / 序号解析
-├── csv_test.mbt             # 黑盒测试：解析与输出（13 个）
+├── csv_test.mbt             # 黑盒测试：解析与输出（14 个）
 ├── stats_test.mbt           # 黑盒测试：类型推断与统计（11 个）
-├── select_test.mbt          # 黑盒测试：列选择（9 个）
+├── select_test.mbt          # 黑盒测试：列选择（8 个）
 ├── cmd/main/
 │   ├── moon.pkg
 │   └── main.mbt             # 命令行入口与帮助文本
