@@ -1,0 +1,80 @@
+// Generated file, DON'T EDIT IT
+package "ZhrZhr2022/mooncsv"
+
+import {
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn column_stats(Table, String) -> ColumnStats raise MooncsvError
+
+pub fn drop_columns(Table, Array[String]) -> Table raise MooncsvError
+
+pub fn format_number(Double, digits? : Int32) -> String
+
+pub fn infer_kind(Array[String]) -> ColumnKind
+
+pub fn parse_csv(String, delimiter? : Char, has_header? : Bool) -> Table raise MooncsvError
+
+pub fn resolve_column(Table, String) -> Int32 raise MooncsvError
+
+pub fn select_columns(Table, Array[String]) -> Table raise MooncsvError
+
+pub fn stats_for_column(Table, Int32) -> ColumnStats
+
+pub fn to_csv(Table, delimiter? : Char, crlf? : Bool) -> String
+
+pub let top_n : Int32
+
+pub let version : String
+
+// Errors
+#derive(Eq, @debug.Debug)
+pub suberror MooncsvError {
+  EmptyInput
+  MalformedCsv(String)
+  UnknownColumn(String)
+  EmptyColumnList
+  NoColumnsLeft
+}
+pub fn MooncsvError::message(Self) -> String
+pub impl Show for MooncsvError
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) enum ColumnKind {
+  Empty
+  Integer
+  Boolean
+  Float
+  Text
+}
+pub fn ColumnKind::label(Self) -> String
+
+#derive(Eq, @debug.Debug)
+pub(all) struct ColumnStats {
+  name : String
+  kind : ColumnKind
+  total : Int32
+  empty : Int32
+  unique : Int32
+  min_value : String?
+  max_value : String?
+  mean : Double?
+  median : Double?
+  top : Array[(String, Int32)]
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Table {
+  headers : Array[String]
+  rows : Array[Array[String]]
+}
+pub fn Table::column(Self, Int32) -> Array[String]
+pub fn Table::column_index(Self, String) -> Int32?
+pub fn Table::ncols(Self) -> Int32
+pub fn Table::nrows(Self) -> Int32
+
+// Type aliases
+
+// Traits
