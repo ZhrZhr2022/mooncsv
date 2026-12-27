@@ -65,6 +65,10 @@ fn main {
     run_stats(args, 2)
   } else if command == "select" {
     run_select(args, 2)
+  } else if command == "sort" {
+    run_sort(args, 2)
+  } else if command == "filter" {
+    run_filter(args, 2)
   } else if command == "help" || command == "-h" || command == "--help" {
     print_help()
   } else if command == "--version" || command == "-V" {
@@ -213,6 +217,226 @@ fn run_select(args : Array[String], start : Int32) -> Unit {
 }
 
 ///|
+fn parse_filter_op(token : String) -> @mooncsv.FilterOp? {
+  match token {
+    "-eq" | "--eq" => Some(@mooncsv.FilterOp::Eq)
+    "-ne" | "--ne" => Some(@mooncsv.FilterOp::Ne)
+    "-gt" | "--gt" => Some(@mooncsv.FilterOp::Gt)
+    "-ge" | "--ge" => Some(@mooncsv.FilterOp::Ge)
+    "-lt" | "--lt" => Some(@mooncsv.FilterOp::Lt)
+    "-le" | "--le" => Some(@mooncsv.FilterOp::Le)
+    "-contains" | "--contains" => Some(@mooncsv.FilterOp::Contains)
+    "-starts-with" | "--starts-with" => Some(@mooncsv.FilterOp::StartsWith)
+    "-ends-with" | "--ends-with" => Some(@mooncsv.FilterOp::EndsWith)
+    "-empty" | "--empty" => Some(@mooncsv.FilterOp::IsEmpty)
+    "-not-empty" | "--not-empty" => Some(@mooncsv.FilterOp::NotEmpty)
+    _ => None
+  }
+}
+
+///|
+fn run_sort(args : Array[String], start : Int32) -> Unit {
+  let mut delimiter = ','
+  let mut has_header = true
+  let mut descending = false
+  let keys : Array[String] = []
+  let mut file : String? = None
+  let mut i = start
+  while i < args.length() {
+    let arg = args[i]
+    if arg == "-d" || arg == "--delimiter" {
+      if i + 1 >= args.length() {
+        fail_cmd("option " + arg + " requires a value")
+      }
+      let value = args[i + 1]
+      match parse_delimiter(value) {
+        Some(c) => delimiter = c
+        None => fail_cmd("invalid delimiter: " + value)
+      }
+      i += 2
+    } else if arg == "-k" || arg == "--key" {
+      if i + 1 >= args.length() {
+        fail_cmd("option " + arg + " requires a value")
+      }
+      for spec in split_specs(args[i + 1]) {
+        keys.push(spec)
+      }
+      i += 2
+    } else if arg == "-r" || arg == "--reverse" {
+      descending = true
+      i += 1
+    } else if arg == "--no-header" {
+      has_header = false
+      i += 1
+    } else if arg == "-h" || arg == "--help" {
+      print_sort_help()
+      return
+    } else if arg.has_prefix("-") && arg != "-" {
+      fail_cmd("unknown option: " + arg)
+    } else {
+      file = Some(arg)
+      i += 1
+    }
+  }
+  if keys.length() == 0 {
+    fail_cmd("missing required option -k/--key")
+  }
+  let path = match file {
+    Some(p) => p
+    None => fail_cmd("missing input file (try `mooncsv sort --help`)")
+  }
+  let table = read_table(path, delimiter, has_header)
+  let sorted = @mooncsv.sort_rows(table, keys, descending~) catch {
+    e => fail_cmd(e.message())
+  }
+  let text = @mooncsv.to_csv(sorted, delimiter~)
+  println(text.trim_end(chars="\n").to_owned())
+}
+
+///|
+fn run_filter(args : Array[String], start : Int32) -> Unit {
+  let mut delimiter = ','
+  let mut has_header = true
+  let conditions : Array[@mooncsv.FilterCond] = []
+  let mut file : String? = None
+  let mut i = start
+  while i < args.length() {
+    let arg = args[i]
+    if arg == "-d" || arg == "--delimiter" {
+      if i + 1 >= args.length() {
+        fail_cmd("option " + arg + " requires a value")
+      }
+      let value = args[i + 1]
+      match parse_delimiter(value) {
+        Some(c) => delimiter = c
+        None => fail_cmd("invalid delimiter: " + value)
+      }
+      i += 2
+    } else if arg == "-c" || arg == "--column" {
+      if i + 1 >= args.length() {
+        fail_cmd("option " + arg + " requires a column name or index")
+      }
+      let column = args[i + 1]
+      if i + 2 >= args.length() {
+        fail_cmd("missing operator after -c " + column)
+      }
+      let op_token = args[i + 2]
+      let op = match parse_filter_op(op_token) {
+        Some(op) => op
+        None => fail_cmd("unknown filter operator: " + op_token)
+      }
+      match op {
+        @mooncsv.FilterOp::IsEmpty | @mooncsv.FilterOp::NotEmpty => {
+          conditions.push(@mooncsv.FilterCond::new(column, op))
+          i += 3
+        }
+        _ => {
+          if i + 3 >= args.length() {
+            fail_cmd("operator " + op_token + " requires a value")
+          }
+          conditions.push(
+            @mooncsv.FilterCond::new(column, op, value=args[i + 3]),
+          )
+          i += 4
+        }
+      }
+    } else if arg == "--no-header" {
+      has_header = false
+      i += 1
+    } else if arg == "-h" || arg == "--help" {
+      print_filter_help()
+      return
+    } else if arg.has_prefix("-") && arg != "-" {
+      fail_cmd("unknown option: " + arg)
+    } else {
+      file = Some(arg)
+      i += 1
+    }
+  }
+  if conditions.length() == 0 {
+    fail_cmd("no conditions given; use -c <column> <operator> [value]")
+  }
+  let path = match file {
+    Some(p) => p
+    None => fail_cmd("missing input file (try `mooncsv filter --help`)")
+  }
+  let table = read_table(path, delimiter, has_header)
+  let filtered = @mooncsv.filter_rows(table, conditions) catch {
+    e => fail_cmd(e.message())
+  }
+  let text = @mooncsv.to_csv(filtered, delimiter~)
+  println(text.trim_end(chars="\n").to_owned())
+}
+
+///|
+fn print_sort_help() -> Unit {
+  println("mooncsv sort — sort rows by one or more columns")
+  println("")
+  println("USAGE")
+  println("  mooncsv sort -k <specs> [options] <file.csv>")
+  println("")
+  println("OPTIONS")
+  println(
+    "  -k, --key <specs>        Sort key column(s), comma-separated or repeated;",
+  )
+  println(
+    "                           names or 1-based indexes, most significant first",
+  )
+  println(
+    "  -r, --reverse            Sort in descending order (empty cells stay last)",
+  )
+  println("  --no-header              Treat the first row as data")
+  println(
+    "  -d, --delimiter <char>   Field delimiter (default: ,; use \\t for tab)",
+  )
+  println("  -h, --help               Show this message")
+  println("")
+  println(
+    "Numeric columns (int/float) compare by value, other columns as text.",
+  )
+  println("Ties keep their original order.")
+  println("")
+  println("EXAMPLES")
+  println("  mooncsv sort -k units sales.csv")
+  println("  mooncsv sort -k region,units -r sales.csv")
+}
+
+///|
+fn print_filter_help() -> Unit {
+  println("mooncsv filter — keep rows that match all given conditions")
+  println("")
+  println("USAGE")
+  println("  mooncsv filter -c <column> <operator> [value] [-c ...] <file.csv>")
+  println("")
+  println("OPERATORS")
+  println(
+    "  -eq -ne -gt -ge -lt -le        compare (numeric on int/float columns)",
+  )
+  println("  -contains -starts-with         substring tests on trimmed text")
+  println("  -ends-with")
+  println(
+    "  -empty -not-empty              test for a blank cell (no value needed)",
+  )
+  println("")
+  println("OPTIONS")
+  println(
+    "  -c, --column <column>    Column name or 1-based index; repeat for AND",
+  )
+  println("  --no-header              Treat the first row as data")
+  println(
+    "  -d, --delimiter <char>   Field delimiter (default: ,; use \\t for tab)",
+  )
+  println("  -h, --help               Show this message")
+  println("")
+  println("EXAMPLES")
+  println("  mooncsv filter -c region -eq East sales.csv")
+  println("  mooncsv filter -c units -gt 5 -c paid -eq true sales.csv")
+  println(
+    "  mooncsv filter -c note -contains gift -c units -not-empty sales.csv",
+  )
+}
+
+///|
 fn print_stats_help() -> Unit {
   println("mooncsv stats — summarise every column of a CSV file")
   println("")
@@ -265,6 +489,8 @@ fn print_help() -> Unit {
     "  stats    Summarise columns: type, counts, min/max, mean/median, top values",
   )
   println("  select   Keep and reorder columns by name or 1-based index")
+  println("  sort     Sort rows by columns (numeric-aware, empty cells last)")
+  println("  filter   Keep rows matching all conditions (-c col -eq value ...)")
   println("  help     Show this message")
   println("")
   println("COMMON OPTIONS")
@@ -277,7 +503,9 @@ fn print_help() -> Unit {
   println("EXAMPLES")
   println("  moon run cmd/main -- stats examples/sales.csv")
   println("  moon run cmd/main -- select -c region,product examples/sales.csv")
+  println("  moon run cmd/main -- sort -k units -r examples/sales.csv")
+  println("  moon run cmd/main -- filter -c region -eq East examples/sales.csv")
   println("")
   println("PLANNED (not implemented yet)")
-  println("  filter, sort, convert, format")
+  println("  convert, format, stdin input")
 }
